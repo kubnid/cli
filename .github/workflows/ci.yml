@@ -16,11 +16,12 @@ defaults:
 
 jobs:
   unit:
-    # The CLI runs on macOS, Linux and Windows: its tests run on each.
+    # The CLI runs on macOS, Linux and Windows: its tests run on each. macOS on Intel: GitHub's arm64 macOS runners
+    # are short of capacity and drop queued jobs ("not acquired"); the code under test is the same Go on both.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

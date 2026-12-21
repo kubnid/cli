@@ -42,3 +42,7 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
             dist/checksums.txt
+
+  install:
+    needs: release
+    uses: ./.github/workflows/install.yml

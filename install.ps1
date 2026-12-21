@@ -1,7 +1,7 @@
 # Install kubnid on Windows: the latest release of github.com/kubnid/cli for this machine, checked against the
 # release's checksums.txt before anything is installed (spec kubnid-access, ACC-073).
 #
-#   irm https://raw.githubusercontent.com/kubnid/cli/main/install.ps1 | iex
+#   irm https://cli.kubnid.com/install.ps1 | iex
 #
 # $env:KUBNID_INSTALL_DIR  where to put kubnid.exe (default: %LOCALAPPDATA%\Programs\kubnid, added to the user PATH)
 # $env:KUBNID_VERSION      a version such as 1.2.0 (default: the latest)

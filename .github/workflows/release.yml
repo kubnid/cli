@@ -1,6 +1,6 @@
 # A release per tag vX.Y.Z (ACC-073), only once the tests pass (ACC-074): archives and checksums.txt on the GitHub
 # release, a provenance attestation for each (verify with `gh attestation verify FILE --repo kubnid/cli`), and the
-# Homebrew cask when the tap's token is set.
+# Homebrew cask when the tap's key is set.
 name: release
 
 on:
@@ -35,7 +35,7 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_SSH_KEY: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: |

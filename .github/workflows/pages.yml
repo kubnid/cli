@@ -1,0 +1,36 @@
+# https://cli.kubnid.com: the install scripts and a short page, served by GitHub Pages from this repository.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: [install.sh, install.ps1, site/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Site
+        run: |
+          mkdir -p _site
+          cp site/index.html install.sh install.ps1 _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

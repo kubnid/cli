@@ -10,13 +10,13 @@ each service are built from its OpenAPI description, so a new service appears wi
 macOS and Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kubnid/cli/main/install.sh | sh
+curl -fsSL https://cli.kubnid.com/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/kubnid/cli/main/install.ps1 | iex
+irm https://cli.kubnid.com/install.ps1 | iex
 ```
 
 Both scripts download the latest release for your machine and check it against the release's `checksums.txt`

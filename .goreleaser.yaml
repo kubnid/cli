@@ -27,15 +27,19 @@ checksum:
 
 homebrew_casks:
   - name: kubnid
+    # Pushed over SSH with a deploy key that can write to the tap only (secret HOMEBREW_TAP_SSH_KEY of kubnid/cli).
     repository:
       owner: kubnid
       name: homebrew-tap
-      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
+      branch: main
+      git:
+        url: git@github.com:kubnid/homebrew-tap.git
+        private_key: '{{ index .Env "HOMEBREW_TAP_SSH_KEY" }}'
     homepage: https://github.com/kubnid/cli
     description: The kubnid platform from your terminal
     license: Apache-2.0
-    # Without the tap's token (a fork, a first release), the cask is built but not pushed.
-    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    # Without the tap's key (a fork), the cask is built but not pushed.
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_SSH_KEY" }}false{{ else }}true{{ end }}'
     hooks:
       post:
         install_steps: |

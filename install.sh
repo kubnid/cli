@@ -2,7 +2,7 @@
 # Install kubnid: the latest release of github.com/kubnid/cli for this machine, checked against the release's
 # checksums.txt before anything is installed (spec kubnid-access, ACC-073).
 #
-#   curl -fsSL https://raw.githubusercontent.com/kubnid/cli/main/install.sh | sh
+#   curl -fsSL https://cli.kubnid.com/install.sh | sh
 #
 # KUBNID_INSTALL_DIR  where to put the binary (default: ~/.local/bin, or /usr/local/bin when run as root)
 # KUBNID_VERSION      a version such as 1.2.0 (default: the latest)

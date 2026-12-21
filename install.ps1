@@ -19,8 +19,14 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 
 $version = $env:KUBNID_VERSION
 if (-not $version) {
-  $latest = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases/latest"
-  $version = $latest.tag_name
+  # The redirect of /releases/latest names the tag; unlike the API, it has no rate limit for anonymous callers.
+  $req = [System.Net.WebRequest]::Create("https://github.com/$repo/releases/latest")
+  $req.Method = 'HEAD'
+  $req.AllowAutoRedirect = $false
+  $res = $req.GetResponse()
+  $location = $res.Headers['Location']
+  $res.Close()
+  $version = ($location -split '/tag/')[-1]
   if (-not $version) { Fail 'cannot find the latest release' }
 }
 $version = $version.TrimStart('v')

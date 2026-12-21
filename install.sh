@@ -32,7 +32,8 @@ else die "sha256sum or shasum is needed to check the download"; fi
 
 version="${KUBNID_VERSION:-}"
 if [ -z "$version" ]; then
-  version=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n1)
+  # The redirect of /releases/latest names the tag; unlike the API, it has no rate limit for anonymous callers.
+  version=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" | sed -n 's#.*/tag/v\{0,1\}##p')
   [ -n "$version" ] || die "cannot find the latest release"
 fi
 version="${version#v}"

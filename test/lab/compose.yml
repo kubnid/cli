@@ -1,0 +1,19 @@
+# Disposable Logto for the end-to-end tests of the CLI (same image as production). Loopback ports only, never
+# exposed. Started and seeded by lab.sh.
+name: kubnid-cli-lab
+services:
+  logto:
+    image: ghcr.io/logto-io/logto:1.47.0
+    depends_on:
+      postgres: {condition: service_healthy}
+    entrypoint: ["sh", "-c", "npm run cli db seed -- --swe && npm run alteration deploy latest && npm start"]
+    environment:
+      - TRUST_PROXY_HEADER=1
+      - DB_URL=postgres://logto:labpass@postgres:5432/logto
+      - ENDPOINT=http://localhost:3411
+      - ADMIN_ENDPOINT=http://localhost:3412
+    ports: ["127.0.0.1:3411:3001", "127.0.0.1:3412:3002"]
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: logto, POSTGRES_PASSWORD: labpass, POSTGRES_DB: logto}
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "logto", "-d", "logto"], interval: 3s, retries: 20}

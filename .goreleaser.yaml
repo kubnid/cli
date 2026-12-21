@@ -1,0 +1,51 @@
+# Releases of kubnid (spec kubnid-access, ACC-073): one archive per platform, checksums.txt, provenance attestations
+# (in the release workflow) and the Homebrew cask in kubnid/homebrew-tap. Archive names are read by `kubnid update`.
+version: 2
+project_name: kubnid
+
+builds:
+  - id: kubnid
+    main: ./cmd/kubnid
+    binary: kubnid
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - name_template: "kubnid_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - { goos: windows, formats: [zip] }
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+homebrew_casks:
+  - name: kubnid
+    repository:
+      owner: kubnid
+      name: homebrew-tap
+      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
+    homepage: https://github.com/kubnid/cli
+    description: The kubnid platform from your terminal
+    license: Apache-2.0
+    # Without the tap's token (a fork, a first release), the cask is built but not pushed.
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    hooks:
+      post:
+        install_steps: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/kubnid"]
+          end
+
+changelog:
+  use: github
+  sort: asc
+
+release:
+  github: { owner: kubnid, name: cli }

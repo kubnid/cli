@@ -1,0 +1,78 @@
+# Tests of every push and pull request; the release workflow calls it before publishing (ACC-074).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit:
+    # The CLI runs on macOS, Linux and Windows: its tests run on each.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Vet
+        run: go vet ./... && go vet -tags e2e ./e2e
+      - name: Unit tests
+        run: go test -race ./...
+      - name: Smoke test of the binary
+        run: |
+          go build -o kubnid-test ./cmd/kubnid
+          ./kubnid-test --version
+          set +e; KUBNID_CONFIG_DIR="$RUNNER_TEMP/k" KUBNID_CACHE_DIR="$RUNNER_TEMP/c" ./kubnid-test nonsense; code=$?; set -e
+          [ "$code" = 2 ] || { echo "unknown command: exit $code, want 2"; exit 1; }
+      - name: Install script (syntax)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors; exit 1 }
+      - name: Install script (syntax)
+        if: runner.os != 'Windows'
+        run: sh -n install.sh
+      - name: Vulnerabilities
+        if: runner.os == 'Linux'
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: Cross build
+        if: runner.os == 'Linux'
+        run: |
+          for t in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64 windows/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/kubnid
+          done
+
+  e2e:
+    # Against a disposable Logto (same image as production) and a test service that verifies tokens like a real
+    # one: agent token sign-in, allowed and refused calls, browser sign-in, refresh by parallel processes, logout.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Logto
+        run: bash test/lab/lab.sh up
+      - name: End-to-end tests
+        run: go test -tags e2e -count=1 -v ./e2e
+      - name: Logto logs on failure
+        if: failure()
+        run: docker compose -f test/lab/compose.yml logs --tail 200 logto

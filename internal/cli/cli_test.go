@@ -69,6 +69,18 @@ const demoDoc = `{
             "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object",
               "required": ["argv"], "properties": {"argv": {"type": "array", "items": {"type": "string"}}}}}}}}
   },
+  "/v1/items/{name}/exec": {
+   "post": {"x-kubnid-cli": "exec", "summary": "Run a tool", "security": [{"logto": ["items:read"]}],
+            "x-kubnid-cli-print": {"field": "output"}, "x-kubnid-cli-exit": "exit_code",
+            "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}],
+            "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object",
+              "required": ["argv"], "properties": {"argv": {"type": "array", "items": {"type": "string"}}}}}}}}
+  },
+  "/v1/items/{name}/content": {
+   "get": {"x-kubnid-cli": "items read", "summary": "Read an item", "security": [{"logto": ["items:read"]}],
+           "x-kubnid-cli-print": {"field": "content_b64", "base64": true},
+           "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}]}
+  },
   "/v1/tasks/{id}": {
    "get": {"x-kubnid-cli": "task", "summary": "A task", "security": [{"logto": ["items:read"]}],
            "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
@@ -167,6 +179,14 @@ func (w *world) serveDemo(rw http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v1/items/missing":
 		rw.WriteHeader(404)
 		io.WriteString(rw, `{"error":{"code":"no_item","message":"no item missing"}}`)
+	case strings.HasSuffix(r.URL.Path, "/exec"):
+		code := 0
+		if argv, _ := c.Body["argv"].([]any); len(argv) > 0 && argv[0] == "fail" {
+			code = 3
+		}
+		json.NewEncoder(rw).Encode(map[string]any{"exit_code": code, "output": "line 1\nline 2\n"})
+	case strings.HasSuffix(r.URL.Path, "/content"):
+		json.NewEncoder(rw).Encode(map[string]any{"content_b64": base64.StdEncoding.EncodeToString([]byte("bin\x00ary\n")), "size": 8})
 	case strings.HasSuffix(r.URL.Path, "/run"):
 		io.WriteString(rw, `{"task":"tsk_1"}`)
 	case r.URL.Path == "/v1/tasks/tsk_1":
@@ -330,7 +350,24 @@ func TestBase64FieldTakesAFile(t *testing.T) {
 	}
 }
 
+func TestPrintAndExitFields(t *testing.T) {
+	w := newWorld(t)
+	if code, out, _ := w.run("demo", "exec", "a", "--", "ok"); code != 0 || out != "line 1\nline 2\n" {
+		t.Fatalf("exec prints the output as is: %d %q", code, out)
+	}
+	if code, out, errs := w.run("demo", "exec", "a", "--", "fail"); code != ExitFailure || out != "line 1\nline 2\n" || !strings.Contains(errs, "code 3") {
+		t.Fatalf("a failing tool exits 1: %d %q %q", code, out, errs)
+	}
+	if code, out, _ := w.run("demo", "exec", "a", "--json", "--", "fail"); code != ExitFailure || !strings.Contains(out, `"exit_code": 3`) {
+		t.Fatalf("--json keeps the answer and the exit code: %d %q", code, out)
+	}
+	if code, out, _ := w.run("demo", "items", "read", "a"); code != 0 || out != "bin\x00ary\n" {
+		t.Fatalf("a base64 field is printed decoded: %d %q", code, out)
+	}
+}
+
 func TestUsageErrors(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no kubnid-ops to hand unknown commands to
 	w := newWorld(t)
 	for _, args := range [][]string{
 		{"nonsense"},

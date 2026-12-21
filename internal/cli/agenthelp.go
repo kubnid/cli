@@ -64,7 +64,8 @@ func (a *App) agentHelp(ctx context.Context, root *cobra.Command) error {
 			"Add --json to any command for a machine-readable answer; parse it rather than the tables.",
 			"Arguments after -- go to the service untouched (kubnid instances exec NAME -- plugin list).",
 			"--workspace NAME (identifier or slug) on any command; default: the current workspace (kubnid workspace use NAME), or the only one.",
-			"Destructive commands need --confirm with the name of what they destroy; never confirm without the person's go-ahead.",
+			"Destructive commands need --confirm with the name of what they destroy, or --yes; never confirm without the person's go-ahead.",
+			"exec prints the tool's output and exits 1 when the tool fails; files read prints the file itself (redirect it to save it).",
 			"A refusal (exit 4) names the missing permission or role: tell the person, do not retry. Exit 3: run kubnid login (a person) or check KUBNID_TOKEN (an agent).",
 			"allowed: false marks a command your session cannot run in any workspace; the service decides anyway.",
 			"Never print, store or pass on tokens; the CLI keeps the session in the system keyring.",
@@ -130,6 +131,9 @@ func (a *App) agentHelp(ctx context.Context, root *cobra.Command) error {
 				}
 				if ac.Waits {
 					ac.Flags = append(ac.Flags, "--wait")
+				}
+				if op.Destructive && !hasField(op, "confirm") {
+					ac.Flags = append(ac.Flags, "--yes (required: only once the person agreed)")
 				}
 				as.Commands = append(as.Commands, ac)
 			}

@@ -389,7 +389,52 @@ func (a *App) runOp(c *cobra.Command, svc *registry.Service, op spec.Op, fl *opF
 			}
 		}
 	}
+	if op.Print != nil && !a.JSON {
+		if done, err := a.printField(r, *op.Print); done || err != nil {
+			if err != nil {
+				return err
+			}
+			return exitFromField(r, op.ExitField)
+		}
+	}
 	a.print(r)
+	return exitFromField(r, op.ExitField)
+}
+
+// printField writes one answer field as is (decoded when it is base64): the output of exec, the bytes of a file.
+func (a *App) printField(r *Response, p spec.Print) (bool, error) {
+	m, ok := r.JSON.(map[string]any)
+	if !ok {
+		return false, nil
+	}
+	s, ok := m[p.Field].(string)
+	if !ok {
+		return false, nil
+	}
+	if p.Base64 {
+		b, err := base64.StdEncoding.DecodeString(s)
+		if err != nil {
+			return true, fail("the answer's %s is not base64: %v", p.Field, err)
+		}
+		_, err = a.Out.Write(b)
+		return true, err
+	}
+	_, err := io.WriteString(a.Out, s)
+	return true, err
+}
+
+// exitFromField turns a non-zero exit code reported by the service (exec) into exit 1.
+func exitFromField(r *Response, field string) error {
+	if field == "" {
+		return nil
+	}
+	m, ok := r.JSON.(map[string]any)
+	if !ok {
+		return nil
+	}
+	if n, ok := m[field].(float64); ok && n != 0 {
+		return &ExitError{Code: ExitFailure, Msg: fmt.Sprintf("the command exited with code %d", int(n))}
+	}
 	return nil
 }
 

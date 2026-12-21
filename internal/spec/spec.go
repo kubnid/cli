@@ -26,6 +26,12 @@ type Field struct {
 	Workspace bool
 }
 
+// Print names the answer field a command prints as is: the output of a command, the content of a file.
+type Print struct {
+	Field  string `json:"field"`
+	Base64 bool   `json:"base64"`
+}
+
 // Op is one operation, ready to become a command.
 type Op struct {
 	ID          string
@@ -38,6 +44,8 @@ type Op struct {
 	Public      bool
 	Destructive bool
 	WaitTask    bool   // x-kubnid-mcp.wait_task: the answer names a task worth waiting for
+	Print       *Print // x-kubnid-cli-print: an answer field printed as is (outside --json)
+	ExitField   string // x-kubnid-cli-exit: an answer field whose non-zero value makes the command exit 1
 	BodyType    string // "", "application/json" or another media type (sent from --body-file)
 	Fields      []Field
 }
@@ -94,6 +102,8 @@ type operation struct {
 	Aliases     []string `json:"x-kubnid-cli-aliases"`
 	Workspace   string   `json:"x-kubnid-workspace"`
 	Destructive bool     `json:"x-kubnid-destructive"`
+	Print       *Print   `json:"x-kubnid-cli-print"`
+	Exit        string   `json:"x-kubnid-cli-exit"`
 	MCP         *struct {
 		WaitTask bool `json:"wait_task"`
 	} `json:"x-kubnid-mcp"`
@@ -180,7 +190,7 @@ func Parse(raw []byte) ([]Op, error) {
 			if !ok {
 				continue
 			}
-			op := Op{ID: o.OperationID, Method: m, Path: path, Words: words, Summary: firstLine(o.Summary, o.Description), Destructive: o.Destructive, WaitTask: o.MCP != nil && o.MCP.WaitTask}
+			op := Op{ID: o.OperationID, Method: m, Path: path, Words: words, Summary: firstLine(o.Summary, o.Description), Destructive: o.Destructive, WaitTask: o.MCP != nil && o.MCP.WaitTask, Print: o.Print, ExitField: o.Exit}
 			for _, a := range o.Aliases {
 				if wordRe.MatchString(a) {
 					op.Aliases = append(op.Aliases, a)

@@ -123,7 +123,7 @@ func httpError(service string, res *http.Response, r *Response) error {
 	}
 	exit := ExitFailure
 	switch res.StatusCode {
-	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+	case http.StatusBadRequest:
 		exit = ExitUsage
 	case http.StatusUnauthorized:
 		exit = ExitSignedOut

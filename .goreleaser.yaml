@@ -42,10 +42,11 @@ homebrew_casks:
     skip_upload: '{{ if index .Env "HOMEBREW_TAP_SSH_KEY" }}false{{ else }}true{{ end }}'
     hooks:
       post:
-        # Homebrew's install steps are declarative (no Ruby, no #{staged_path}): a run step, paths as {{tokens}}.
+        # Homebrew's install steps are declarative (no Ruby, no #{staged_path}): a run step, paths as {{tokens}},
+        # escaped here because GoReleaser applies its own templates to the cask (goreleaser check does not render it).
         install_steps: |
           on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{staged_path}}/kubnid"], writable_paths: ["kubnid"], writable_base: :staged_path
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{staged_path}}" }}/kubnid"], writable_paths: ["kubnid"], writable_base: :staged_path
           end
 
 changelog:

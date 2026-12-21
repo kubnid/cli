@@ -1,0 +1,62 @@
+# The install path as a person takes it: the scripts of https://cli.kubnid.com install the latest release on each
+# system, then the binary runs. After every release, every week, and on demand.
+name: install
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Install from cli.kubnid.com
+        env:
+          KUBNID_INSTALL_DIR: ${{ runner.temp }}/bin
+        run: curl -fsSL https://cli.kubnid.com/install.sh | sh
+      - name: Run
+        env:
+          KUBNID_CONFIG_DIR: ${{ runner.temp }}/config
+          KUBNID_CACHE_DIR: ${{ runner.temp }}/cache
+        run: |
+          "$RUNNER_TEMP/bin/kubnid" --version
+          "$RUNNER_TEMP/bin/kubnid" instances catalog --json > /dev/null
+          set +e; "$RUNNER_TEMP/bin/kubnid" whoami; code=$?; set -e
+          [ "$code" = 3 ] || { echo "whoami signed out: exit $code, want 3"; exit 1; }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Install from cli.kubnid.com
+        shell: pwsh
+        env:
+          KUBNID_INSTALL_DIR: ${{ runner.temp }}\bin
+        run: irm https://cli.kubnid.com/install.ps1 | iex
+      - name: Install with Windows PowerShell 5.1
+        shell: powershell
+        env:
+          KUBNID_INSTALL_DIR: ${{ runner.temp }}\bin51
+        run: irm https://cli.kubnid.com/install.ps1 | iex
+      - name: Run
+        shell: pwsh
+        env:
+          KUBNID_CONFIG_DIR: ${{ runner.temp }}\config
+          KUBNID_CACHE_DIR: ${{ runner.temp }}\cache
+        run: |
+          & "$env:RUNNER_TEMP\bin\kubnid.exe" --version
+          & "$env:RUNNER_TEMP\bin51\kubnid.exe" --version
+          & "$env:RUNNER_TEMP\bin\kubnid.exe" instances catalog --json | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:RUNNER_TEMP\bin\kubnid.exe" whoami
+          if ($LASTEXITCODE -ne 3) { Write-Error "whoami signed out: exit $LASTEXITCODE, want 3"; exit 1 }
+          exit 0

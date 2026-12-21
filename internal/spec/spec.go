@@ -20,6 +20,8 @@ type Field struct {
 	Enum        []string
 	Required    bool
 	Description string
+	// Base64 marks a string the service takes in base64 (JSON Schema contentEncoding): the flag also takes @PATH.
+	Base64 bool
 	// Workspace marks the input that holds a workspace identifier: filled from --workspace or the current one.
 	Workspace bool
 }
@@ -112,6 +114,7 @@ type schema struct {
 	Items       *schema            `json:"items"`
 	Properties  map[string]*schema `json:"properties"`
 	Required    []string           `json:"required"`
+	Encoding    string             `json:"contentEncoding"`
 }
 
 func (s *schema) typ() string {
@@ -223,7 +226,7 @@ func Parse(raw []byte) ([]Op, error) {
 						sort.Strings(names)
 						for _, n := range names {
 							ps := mt.Schema.Properties[n]
-							f := Field{Name: n, In: "body", Type: ps.typ(), Enum: enumOf(ps), Required: req[n], Description: descOf(ps)}
+							f := Field{Name: n, In: "body", Type: ps.typ(), Enum: enumOf(ps), Required: req[n], Description: descOf(ps), Base64: ps.Encoding == "base64"}
 							if ps.Items != nil {
 								f.ItemType = ps.Items.typ()
 							}

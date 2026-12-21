@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -184,6 +185,9 @@ func flagHelp(f spec.Field) string {
 	}
 	if f.Type == "object" {
 		h = strings.TrimSpace(h + " (JSON)")
+	}
+	if f.Base64 {
+		h = strings.TrimSpace(h + " (or @FILE, @- for standard input: kubnid encodes it)")
 	}
 	if f.Required {
 		h = strings.TrimSpace(h + " [required]")
@@ -457,7 +461,25 @@ func fieldValue(fs *pflag.FlagSet, fl *opFlags, f spec.Field) (any, bool, error)
 		}
 		return v, true, nil
 	}
+	if f.Base64 && strings.HasPrefix(s, "@") {
+		b, err := readSource(s[1:])
+		if err != nil {
+			return nil, false, usage("--%s: %v", name, err)
+		}
+		return base64.StdEncoding.EncodeToString(b), true, nil
+	}
 	return s, true, nil
+}
+
+// readSource reads a file, or standard input for "-".
+func readSource(path string) ([]byte, error) {
+	if path == "-" {
+		return io.ReadAll(os.Stdin)
+	}
+	if path == "" {
+		return nil, fmt.Errorf("@ needs a file name, or @- for standard input")
+	}
+	return os.ReadFile(path)
 }
 
 func contains(list []string, s string) bool {

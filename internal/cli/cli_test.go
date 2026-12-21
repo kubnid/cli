@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -50,7 +52,8 @@ const demoDoc = `{
             "x-kubnid-workspace": "workspace", "x-kubnid-mcp": {"wait_task": true},
             "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object",
               "required": ["name"], "properties": {"name": {"type": "string"}, "workspace": {"type": "string"},
-              "size": {"type": "integer"}, "tags": {"type": "array", "items": {"type": "string"}}}}}}}}
+              "size": {"type": "integer"}, "tags": {"type": "array", "items": {"type": "string"}},
+              "data": {"type": "string", "contentEncoding": "base64"}}}}}}}
   },
   "/v1/items/{name}": {
    "get":    {"x-kubnid-cli": "items show", "summary": "Show an item", "security": [{"logto": ["items:read"]}],
@@ -302,6 +305,28 @@ func TestRefusalAndNotFound(t *testing.T) {
 	code, _, errs = w.run("demo", "items", "show", "missing")
 	if code != ExitNotFound || !strings.Contains(errs, "no item missing") {
 		t.Fatalf("not found: %d %q", code, errs)
+	}
+}
+
+func TestBase64FieldTakesAFile(t *testing.T) {
+	w := newWorld(t)
+	file := filepath.Join(t.TempDir(), "config.php")
+	if err := os.WriteFile(file, []byte("<?php // é\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.run("demo", "items", "create", "--name", "x", "--data", "@"+file)
+	if got := w.last().Body["data"]; got != base64.StdEncoding.EncodeToString([]byte("<?php // é\n")) {
+		t.Fatalf("data from @FILE: %v", got)
+	}
+	w.run("demo", "items", "create", "--name", "x", "--data", "aGk=")
+	if got := w.last().Body["data"]; got != "aGk=" {
+		t.Fatalf("data as given: %v", got)
+	}
+	if code, _, errs := w.run("demo", "items", "create", "--name", "x", "--data", "@"+file+".missing"); code != ExitUsage {
+		t.Fatalf("missing file: exit %d %q", code, errs)
+	}
+	if _, out, _ := w.run("demo", "items", "create", "--help"); !strings.Contains(out, "@FILE") {
+		t.Fatalf("help: %q", out)
 	}
 }
 
